@@ -4,67 +4,22 @@ import { AnimatePresence, motion } from "framer-motion";
 import gsap from "gsap";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { cityData } from "../data/cityData";
 import type { MapCity } from "./DestinationMap";
+import ScheduleVisitModal from "./ScheduleVisitModal";
 
 const DestinationMap = dynamic(() => import("./DestinationMap"), {
   ssr: false,
   loading: () => <div className="estate-map-placeholder" />,
 });
 
-/* ── Cities & Data ───────────────────────────────────────────── */
+/* ── Cities ──────────────────────────────────────────────────── */
 const cities: MapCity[] = [
   { id: "lucknow", name: "Lucknow", lat: 26.8467, lng: 80.9462, hue: "#f5c842" },
   { id: "ayodhya", name: "Ayodhya", lat: 26.7922, lng: 82.1998, hue: "#6ee89a" },
   { id: "bareilly", name: "Bareilly", lat: 28.367, lng: 79.4304, hue: "#ff9f5e" },
   { id: "ghaziabad", name: "Ghaziabad", lat: 28.6692, lng: 77.4538, hue: "#7ecfff" },
 ];
-
-const cityDetails: Record<string, any> = {
-  lucknow: {
-    address: "1012 Regus 10th floor Levana Cyber Heights, Vibhuti Khand, Gomti Nagar, Lucknow 226016 UP",
-    phone: "+91 88829 88847",
-    stats: [
-      { label: "Acres Thoughtfully Designed", value: "5.34" },
-      { label: "Luxurious Residences", value: "104" },
-      { label: "Family Friendly Amenities", value: "30+" },
-      { label: "Sq. Ft. Lush Green Landscapes", value: "30,700" }
-    ],
-    desc: "An exclusive residential community is taking shape in Lucknow, thoughtfully crafted to bring families and multiple generations together in a harmonious living environment.",
-  },
-  ayodhya: {
-    address: "Gata No. 228, 229 and 230, Kudha Keshavpur, 14-Kosi Parikrama Marg, Darshan Nagar, Ayodhya",
-    phone: "+91 88829 88847",
-    stats: [
-      { label: "Acres Thoughtfully Designed", value: "5.34" },
-      { label: "Luxurious Residences", value: "104" },
-      { label: "Family Friendly Amenities", value: "30+" },
-      { label: "Sq. Ft. Lush Green Landscapes", value: "30,700" }
-    ],
-    desc: "An exclusive residential community is taking shape in Ayodhya, thoughtfully crafted to bring families and multiple generations together in a harmonious living environment.",
-  },
-  bareilly: {
-    address: "Site Office: Near Bada Bypass, Pilibhit Road, Bareilly, Uttar Pradesh- 243001",
-    phone: "+91 99115 55509",
-    stats: [
-      { label: "Acres Thoughtfully Designed", value: "5.34" },
-      { label: "Luxurious Residences", value: "104" },
-      { label: "Family Friendly Amenities", value: "30+" },
-      { label: "Sq. Ft. Lush Green Landscapes", value: "30,700" }
-    ],
-    desc: "An exclusive residential community is taking shape in Bareilly, thoughtfully crafted to bring families and multiple generations together in a harmonious living environment. Surrounded by lush green landscapes, expansive open spaces, and modern lifestyle amenities, the development is designed to offer a perfect balance of comfort, connectivity, and serenity.",
-  },
-  ghaziabad: {
-    address: "Gulshan One29 Plot No C3 & E1, Noida-Greater Noida Expy, Sector 129, Noida, Uttar Pradesh 201304",
-    phone: "+91 88829 88847",
-    stats: [
-      { label: "Acres Thoughtfully Designed", value: "5.34" },
-      { label: "Luxurious Residences", value: "104" },
-      { label: "Family Friendly Amenities", value: "30+" },
-      { label: "Sq. Ft. Lush Green Landscapes", value: "30,700" }
-    ],
-    desc: "An exclusive residential community is taking shape in Ghaziabad, thoughtfully crafted to bring families and multiple generations together in a harmonious living environment.",
-  }
-};
 
 type SkyStyle = CSSProperties & Record<`--${string}`, string | number>;
 
@@ -87,6 +42,7 @@ export default function OurikaExperience() {
   const [viewState, setViewState] = useState<"overview" | "zoomed" | "details">("overview");
   const [prevViewState, setPrevViewState] = useState<"overview" | "zoomed">("overview");
   const [engaged, setEngaged] = useState(false);
+  const [visitModalOpen, setVisitModalOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   const clouds = useMemo(() =>
@@ -193,8 +149,26 @@ export default function OurikaExperience() {
     setSelectedId(cities[nextIdx].id);
   };
 
-  const selCity = cities.find(c => c.id === selectedId);
-  const selDetails = selCity ? cityDetails[selCity.id] : null;
+  const mapCityProjects = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(cityData).map(([cityId, data]) => [
+          cityId,
+          data.projects
+            .filter((p) => p.url)
+            .map((p) => ({ id: p.id, name: p.name, url: p.url! })),
+        ])
+      ),
+    []
+  );
+
+  const selCity = cities.find((c) => c.id === selectedId);
+  const selCityData = selCity ? cityData[selCity.id] : null;
+  const activePanelProject = selCityData?.projects[0] ?? null;
+  const panelDesc = activePanelProject?.desc ?? selCityData?.desc ?? "";
+  const panelStats = activePanelProject?.stats ?? selCityData?.stats ?? [];
+  const panelAddress = activePanelProject?.address ?? selCityData?.address ?? "";
+  const panelPhone = activePanelProject?.phone ?? selCityData?.phone ?? "";
 
   return (
     <main className="experience" ref={ref}>
@@ -202,6 +176,7 @@ export default function OurikaExperience() {
       <DestinationMap
         entered={entered}
         cities={cities}
+        cityProjects={mapCityProjects}
         selectedId={selectedId}
         viewState={viewState}
         onCityClick={handleCityClick}
@@ -292,7 +267,7 @@ export default function OurikaExperience() {
 
       {/* Right Side Panel */}
       <AnimatePresence>
-        {viewState === "details" && selDetails && (
+        {viewState === "details" && selCityData && (
           <motion.aside
             className="side-panel"
             initial={{ x: "100%", opacity: 0 }}
@@ -303,22 +278,26 @@ export default function OurikaExperience() {
             <button className="close-panel-btn" onClick={closePanel}>✕</button>
             <div className="panel-inner">
               <h2 className="panel-title">{selCity?.name}</h2>
-              <p className="panel-desc">{selDetails.desc}</p>
+              <p className="panel-desc">{panelDesc}</p>
 
-              <div className="panel-stats">
-                {selDetails.stats.map((stat: any, i: number) => (
-                  <div key={i} className="stat-item">
-                    <span className="stat-val">{stat.value}</span>
-                    <span className="stat-label">{stat.label}</span>
-                  </div>
-                ))}
-              </div>
+              {panelStats.length > 0 && (
+                <div className="panel-stats">
+                  {panelStats.map((stat, i) => (
+                    <div key={i} className="stat-item">
+                      <span className="stat-val">{stat.value}</span>
+                      <span className="stat-label">{stat.label}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
-              <div className="panel-section">
-                <h3>Location & Contact</h3>
-                <p><strong>Site Office:</strong> {selDetails.address}</p>
-                <p><strong>Phone:</strong> {selDetails.phone}</p>
-              </div>
+              {(panelAddress || panelPhone) && (
+                <div className="panel-section">
+                  <h3>Location & Contact</h3>
+                  {panelAddress && <p><strong>Site Office:</strong> {panelAddress}</p>}
+                  {panelPhone && <p><strong>Phone:</strong> {panelPhone}</p>}
+                </div>
+              )}
 
               <div className="panel-section">
                 <h3>Amenities</h3>
@@ -331,11 +310,21 @@ export default function OurikaExperience() {
                 </ul>
               </div>
 
-              <button className="book-visit-btn">Schedule a Visit</button>
+              <button className="book-visit-btn" onClick={() => setVisitModalOpen(true)}>
+                Schedule a Visit
+              </button>
             </div>
           </motion.aside>
         )}
       </AnimatePresence>
+
+      <ScheduleVisitModal
+        open={visitModalOpen}
+        cityName={selCity?.name ?? ""}
+        address={panelAddress}
+        phone={panelPhone}
+        onClose={() => setVisitModalOpen(false)}
+      />
 
       {/* Hero overlay */}
       <AnimatePresence>

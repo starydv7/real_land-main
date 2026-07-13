@@ -17,9 +17,16 @@ export interface MapCity {
   hue: string;
 }
 
+export interface MapCityProject {
+  id: string;
+  name: string;
+  url?: string;
+}
+
 interface Props {
   entered: boolean;
   cities: MapCity[];
+  cityProjects: Record<string, MapCityProject[]>;
   selectedId: string | null;
   onCityClick: (city: MapCity, action: "single" | "double") => void;
   onInteract: () => void;
@@ -99,6 +106,7 @@ const MAP_STYLE: maplibregl.StyleSpecification = {
 export default function DestinationMap({
   entered,
   cities,
+  cityProjects,
   selectedId,
   onCityClick,
   onInteract,
@@ -244,18 +252,52 @@ export default function DestinationMap({
 
       cities.forEach((city) => {
         const active = city.id === selectedId;
+        const projects = (cityProjects[city.id] ?? []).filter((p) => p.url);
+        const hasLinkedProjects = projects.length > 0;
+
         const el = document.createElement("div");
-        el.className = "ml-pin-wrap";
+        el.className = `ml-pin-wrap${hasLinkedProjects ? " ml-pin-wrap--has-projects" : ""}`;
+
+        const menuHtml = hasLinkedProjects
+          ? `<div class="ml-pin-menu" role="menu">
+              ${projects
+                .map(
+                  (project) =>
+                    `<a class="ml-pin-menu__item" href="${project.url}" role="menuitem" data-project-id="${project.id}">${project.name}</a>`
+                )
+                .join("")}
+            </div>`
+          : "";
+
         el.innerHTML = `
           <div class="ml-pin ${active ? "ml-pin--active" : ""}" style="--pin-hue:${city.hue}">
             <div class="ml-pin__pulse"></div>
             <div class="ml-pin__dot"></div>
             <div class="ml-pin__label">${city.name}</div>
-          </div>`;
+          </div>
+          ${menuHtml}`;
+
+        if (hasLinkedProjects) {
+          el.querySelectorAll<HTMLAnchorElement>(".ml-pin-menu__item").forEach((link) => {
+            link.addEventListener("click", (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              const projectId = link.dataset.projectId!;
+              const project = projects.find((p) => p.id === projectId);
+              if (project?.url) {
+                window.location.href = project.url;
+              }
+            });
+          });
+        }
+
         let clickTimeout: NodeJS.Timeout | null = null;
-        
+
         el.addEventListener("click", (e) => {
+          if ((e.target as HTMLElement).closest(".ml-pin-menu__item")) return;
+
           e.stopPropagation();
+
           if (clickTimeout !== null) {
             clearTimeout(clickTimeout);
             clickTimeout = null;
@@ -277,7 +319,7 @@ export default function DestinationMap({
 
     if (map.isStyleLoaded()) rebuild();
     else map.once("load", rebuild);
-  }, [cities, selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cities, cityProjects, selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── Fly to selected or overview ───────────────────────────── */
   useEffect(() => {
