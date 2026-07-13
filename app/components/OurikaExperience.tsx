@@ -6,6 +6,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import { cityData } from "../data/cityData";
 import type { MapCity } from "./DestinationMap";
+import SiteHeader from "./SiteHeader";
 
 const DestinationMap = dynamic(() => import("./DestinationMap"), {
   ssr: false,
@@ -204,14 +205,7 @@ export default function OurikaExperience() {
         ))}
       </div>
 
-      {/* Header */}
-      <header className="site-header">
-        <div />
-        <div className="brand-mark">
-          <img src="/ourika-estates-logo.png" alt="Real Land" />
-        </div>
-        <button className="inquire-btn">Inquire</button>
-      </header>
+      <SiteHeader />
 
       {/* Top Nav (visible when a city is zoomed or details are open) */}
       <AnimatePresence>

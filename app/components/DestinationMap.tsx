@@ -39,13 +39,6 @@ const ZOOM_OVERVIEW = 6.5;
 const PITCH_OVERVIEW = 0; // 2D view by default
 const BEARING_OVERVIEW = 0;
 
-const TRAIL: [number, number][] = [
-  [77.4538, 28.6692], // Ghaziabad
-  [79.4304, 28.367],  // Bareilly
-  [80.9462, 26.8467], // Lucknow
-  [82.1998, 26.7922], // Ayodhya
-];
-
 /* ─── Style ────────────────────────────────────────────────────── */
 const MAP_STYLE: maplibregl.StyleSpecification = {
   version: 8,
@@ -177,62 +170,12 @@ export default function DestinationMap({
         });
       } catch { /* not supported — fine */ }
 
-      /* Trail source */
-      map.addSource("trail", {
-        type: "geojson",
-        data: {
-          type: "Feature",
-          geometry: { type: "LineString", coordinates: TRAIL },
-          properties: {},
-        },
-      });
-
-      /* Trail glow */
-      map.addLayer({
-        id: "trail-glow",
-        type: "line",
-        source: "trail",
-        layout: { "line-cap": "round", "line-join": "round" },
-        paint: {
-          "line-color": "#f4ead2",
-          "line-width": 5,
-          "line-opacity": 0.15,
-          "line-blur": 4,
-        },
-      });
-
-      /* Trail dash */
-      map.addLayer({
-        id: "trail-dash",
-        type: "line",
-        source: "trail",
-        layout: { "line-cap": "butt", "line-join": "round" },
-        paint: {
-          "line-color": "#f4ead2",
-          "line-width": 1.6,
-          "line-opacity": 0.65,
-          "line-dasharray": [0, 2, 4, 2],
-        },
-      });
-
-      /* Animate dashes */
-      const seqs = [
-        [0,2,4,2],[0.5,1.5,4,2],[1,1,4,2],[1.5,0.5,4,2],
-        [2,0,4,2],[2.5,0,3.5,2],[3,0,3,2],[3.5,0,2.5,2],
-        [4,0,2,2],[0,0.5,1.5,2.5],[0,1,1,3],[0,1.5,0.5,3.5],
-      ];
-      let step = 0;
-      let lastTime = 0;
-      const tick = (time: number) => {
-        if (!mapRef.current) return;
-        if (time - lastTime > 80) { // Limit style updates to ~12 FPS
-          step = (step + 1) % seqs.length;
-          try { map.setPaintProperty("trail-dash", "line-dasharray", seqs[step]); } catch {}
-          lastTime = time;
-        }
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
+      // Ensure connecting trail line stays removed (handles stale map state)
+      try {
+        if (map.getLayer("trail-dash")) map.removeLayer("trail-dash");
+        if (map.getLayer("trail-glow")) map.removeLayer("trail-glow");
+        if (map.getSource("trail")) map.removeSource("trail");
+      } catch { /* layers not present */ }
     });
 
     return () => {
@@ -359,22 +302,6 @@ export default function DestinationMap({
     if (map.isStyleLoaded()) fly();
     else map.once("load", fly);
   }, [selectedId, entered, viewState]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  /* ── Trail brightness ──────────────────────────────────────── */
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const update = () => {
-      try {
-        if (map.getLayer("trail-dash")) {
-          map.setPaintProperty("trail-dash", "line-opacity", entered ? 0.75 : 0.2);
-          map.setPaintProperty("trail-glow", "line-opacity", entered ? 0.18 : 0.05);
-        }
-      } catch {}
-    };
-    if (map.isStyleLoaded()) update();
-    else map.once("load", update);
-  }, [entered]);
 
   return (
     <div
