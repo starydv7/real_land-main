@@ -6,7 +6,6 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import { cityData } from "../data/cityData";
 import type { MapCity } from "./DestinationMap";
-import ScheduleVisitModal from "./ScheduleVisitModal";
 
 const DestinationMap = dynamic(() => import("./DestinationMap"), {
   ssr: false,
@@ -37,12 +36,10 @@ const cloudLayout = [
 ];
 
 export default function OurikaExperience() {
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [viewState, setViewState] = useState<"overview" | "zoomed" | "details">("overview");
-  const [prevViewState, setPrevViewState] = useState<"overview" | "zoomed">("overview");
+  const [viewState, setViewState] = useState<"overview" | "zoomed">("overview");
   const [engaged, setEngaged] = useState(false);
-  const [visitModalOpen, setVisitModalOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   const clouds = useMemo(() =>
@@ -111,33 +108,23 @@ export default function OurikaExperience() {
   }, []);
 
   const handleCityClick = (city: MapCity, action: "single" | "double") => {
+    if (action !== "double") return;
+
     setSelectedId(city.id);
     setEntered(true);
     setEngaged(true);
 
-    if (action === "single") {
-      if (viewState !== "details") {
-        setPrevViewState(viewState as "overview" | "zoomed");
-      }
-      setViewState("details");
+    if (viewState === "zoomed" && selectedId === city.id) {
+      setViewState("overview");
+      setSelectedId(null);
     } else {
-      if (viewState === "zoomed" && selectedId === city.id) {
-        // Toggle back to overview if already zoomed on the same city
-        setViewState("overview");
-        setSelectedId(null);
-      } else {
-        setViewState("zoomed");
-      }
+      setViewState("zoomed");
     }
   };
 
   const goHome = () => {
     setViewState("overview");
     setSelectedId(null);
-  };
-
-  const closePanel = () => {
-    setViewState(prevViewState);
   };
 
   const navCity = (dir: 1 | -1) => {
@@ -163,12 +150,6 @@ export default function OurikaExperience() {
   );
 
   const selCity = cities.find((c) => c.id === selectedId);
-  const selCityData = selCity ? cityData[selCity.id] : null;
-  const activePanelProject = selCityData?.projects[0] ?? null;
-  const panelDesc = activePanelProject?.desc ?? selCityData?.desc ?? "";
-  const panelStats = activePanelProject?.stats ?? selCityData?.stats ?? [];
-  const panelAddress = activePanelProject?.address ?? selCityData?.address ?? "";
-  const panelPhone = activePanelProject?.phone ?? selCityData?.phone ?? "";
 
   return (
     <main className="experience" ref={ref}>
@@ -262,102 +243,6 @@ export default function OurikaExperience() {
           >
             Home Overview
           </motion.button>
-        )}
-      </AnimatePresence>
-
-      {/* Right Side Panel */}
-      <AnimatePresence>
-        {viewState === "details" && selCityData && (
-          <motion.aside
-            className="side-panel"
-            initial={{ x: "100%", opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: "100%", opacity: 0 }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-          >
-            <button className="close-panel-btn" onClick={closePanel}>✕</button>
-            <div className="panel-inner">
-              <h2 className="panel-title">{selCity?.name}</h2>
-              <p className="panel-desc">{panelDesc}</p>
-
-              {panelStats.length > 0 && (
-                <div className="panel-stats">
-                  {panelStats.map((stat, i) => (
-                    <div key={i} className="stat-item">
-                      <span className="stat-val">{stat.value}</span>
-                      <span className="stat-label">{stat.label}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {(panelAddress || panelPhone) && (
-                <div className="panel-section">
-                  <h3>Location & Contact</h3>
-                  {panelAddress && <p><strong>Site Office:</strong> {panelAddress}</p>}
-                  {panelPhone && <p><strong>Phone:</strong> {panelPhone}</p>}
-                </div>
-              )}
-
-              <div className="panel-section">
-                <h3>Amenities</h3>
-                <ul className="amenities-list">
-                  <li>Relaxation at Water Feature</li>
-                  <li>Energy Rises at Badminton Court</li>
-                  <li>Quiet Reading at Outdoor Library</li>
-                  <li>Evenings Glow at Amphitheater</li>
-                  <li>Soulful Moments At The Temple</li>
-                </ul>
-              </div>
-
-              <button className="book-visit-btn" onClick={() => setVisitModalOpen(true)}>
-                Schedule a Visit
-              </button>
-            </div>
-          </motion.aside>
-        )}
-      </AnimatePresence>
-
-      <ScheduleVisitModal
-        open={visitModalOpen}
-        cityName={selCity?.name ?? ""}
-        address={panelAddress}
-        phone={panelPhone}
-        onClose={() => setVisitModalOpen(false)}
-      />
-
-      {/* Hero overlay */}
-      <AnimatePresence>
-        {!entered && (
-          <motion.section
-            className="hero"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 0.97, filter: "blur(16px)" }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-          >
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3, duration: 0.8 }}
-              style={{ display: "flex", flexDirection: "column", alignItems: "center" }}
-            >
-              <svg className="hero-star" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z" />
-              </svg>
-              <p className="hero-eyebrow">In the heart of</p>
-              <h1 className="hero-title">
-                <span className="hero-line">Uttar</span>
-                <span className="hero-line">Pradesh</span>
-              </h1>
-              <p className="hero-copy">
-                Journey to the ultimate land corridor.
-              </p>
-              <button className="explore-cta" onClick={() => setEntered(true)}>
-                Explore the map
-              </button>
-            </motion.div>
-          </motion.section>
         )}
       </AnimatePresence>
     </main>

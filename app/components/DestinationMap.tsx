@@ -30,7 +30,7 @@ interface Props {
   selectedId: string | null;
   onCityClick: (city: MapCity, action: "single" | "double") => void;
   onInteract: () => void;
-  viewState: "overview" | "zoomed" | "details";
+  viewState: "overview" | "zoomed";
 }
 
 /* ─── Constants ────────────────────────────────────────────────── */
@@ -253,12 +253,13 @@ export default function DestinationMap({
       cities.forEach((city) => {
         const active = city.id === selectedId;
         const projects = (cityProjects[city.id] ?? []).filter((p) => p.url);
-        const hasLinkedProjects = projects.length > 0;
+        const hasMultipleProjects = projects.length > 1;
+        const hasSingleProject = projects.length === 1;
 
         const el = document.createElement("div");
-        el.className = `ml-pin-wrap${hasLinkedProjects ? " ml-pin-wrap--has-projects" : ""}`;
+        el.className = `ml-pin-wrap${hasMultipleProjects ? " ml-pin-wrap--has-projects" : ""}`;
 
-        const menuHtml = hasLinkedProjects
+        const menuHtml = hasMultipleProjects
           ? `<div class="ml-pin-menu" role="menu">
               ${projects
                 .map(
@@ -277,7 +278,7 @@ export default function DestinationMap({
           </div>
           ${menuHtml}`;
 
-        if (hasLinkedProjects) {
+        if (hasMultipleProjects) {
           el.querySelectorAll<HTMLAnchorElement>(".ml-pin-menu__item").forEach((link) => {
             link.addEventListener("click", (e) => {
               e.stopPropagation();
@@ -298,6 +299,11 @@ export default function DestinationMap({
 
           e.stopPropagation();
 
+          if (hasSingleProject) {
+            window.location.href = projects[0].url!;
+            return;
+          }
+
           if (clickTimeout !== null) {
             clearTimeout(clickTimeout);
             clickTimeout = null;
@@ -305,7 +311,6 @@ export default function DestinationMap({
           } else {
             clickTimeout = setTimeout(() => {
               clickTimeout = null;
-              onCityClick(city, "single");
             }, 250);
           }
         });
@@ -338,19 +343,14 @@ export default function DestinationMap({
         return;
       }
 
-      if (selectedId && (viewState === "zoomed" || viewState === "details")) {
+      if (selectedId && viewState === "zoomed") {
         const city = cities.find((c) => c.id === selectedId);
         if (!city) return;
-        
-        // When panel is open, shift center slightly to the left so city isn't hidden
-        const lngOffset = viewState === "details" ? -0.1 : 0;
-        const targetZoom = viewState === "zoomed" ? 17.5 : 14.5;
-        
+
         map.flyTo({
-          center: [city.lng + lngOffset, city.lat],
-          zoom: targetZoom,
-          pitch: 75, // Maximize 3D depth when zoomed
-          bearing: 25,
+          center: [city.lng, city.lat],
+          zoom: 17.5,
+          pitch: 75,
           duration: 2000,
         });
       }
